@@ -34,10 +34,19 @@ export function detectLink(rawUrl) {
   const host = u.hostname.toLowerCase();
   const path = u.pathname;
 
-  // Albumaty — allow only direct audio files when the owner has authorized playback.
-  // Albumaty pages/catalog links remain blocked; direct MP3/audio URLs continue to
-  // the direct-audio handler below and are not treated as a catalog/API import.
+  // Albumaty album pages are read through the user's authorized GENTLE MUSIC Worker.
   if (host === "albumaty.com" || host.endsWith(".albumaty.com")) {
+    if (/^\/album\/\d+\.html$/.test(path)) {
+      return {
+        supported: true,
+        blocked: false,
+        platform: "albumaty",
+        contentType: "album",
+        externalId: path.match(/\/(\d+)\.html$/)?.[1] || "",
+        canonicalUrl: url,
+        message: "تم التعرف على صفحة ألبوم ألبوماتي — سيتم جلب بياناتها عبر خدمة GENTLE MUSIC.",
+      };
+    }
     const isDirectAudio = AUDIO_EXT_RE.test(path) || AUDIO_EXT_RE.test(url);
     if (!isDirectAudio) {
       return {
@@ -45,8 +54,7 @@ export function detectLink(rawUrl) {
         blocked: true,
         platform: "albumaty",
         contentType: "track",
-        message:
-          "روابط صفحات ألبوماتي غير مدعومة للاستيراد التلقائي. استخدم رابط ملف صوتي مباشر مصرح بتشغيله.",
+        message: "يدعم المستورد صفحات الألبومات وروابط الصوت المباشرة المصرح بها فقط.",
       };
     }
   }
@@ -172,6 +180,53 @@ export async function fetchImportPreview(rawUrl, options = {}) {
   const spotifyToken = (options.spotifyToken || "").trim();
 
   try {
+    // 0. Albumaty album metadata via the GENTLE MUSIC Cloudflare Worker.
+    if (info.platform === "albumaty") {
+      const apiResponse = await fetch("https://gentle-music-api.gam2992mal.workers.dev/", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ url: info.canonicalUrl })
+      });
+      const payload = await apiResponse.json();
+      if (!apiResponse.ok || !payload.success || !payload.album) {
+        throw new Error(payload.error || "تعذر استخراج بيانات ألبوماتي.");
+      }
+      const album = payload.album;
+      const tracks = (Array.isArray(album.tracks) ? album.tracks : []).slice(0, 60).map((t, index) => ({
+        title: String(t.title || ("Track " + (index + 1))).slice(0, 120),
+        artistName: String(t.artistName || album.artistName || "Unknown Artist").slice(0, 100),
+        albumTitle: String(t.albumTitle || album.title || "").slice(0, 120),
+        country: defaultCountry,
+        durationSec: 0,
+        coverUrl: isValidHttpsUrl(t.coverUrl || album.coverUrl || "") ? (t.coverUrl || album.coverUrl) : "",
+        audioUrl: "",
+        sourceUrl: isValidHttpsUrl(t.sourceUrl || "") ? t.sourceUrl : info.canonicalUrl,
+        sourcePlatform: "albumaty",
+        externalId: "albumaty:" + String(t.sourceUrl || (info.externalId + ":" + index)).slice(0, 140),
+        rightsHolder: String(t.artistName || album.artistName || "Albumaty Rights Holder").slice(0, 120),
+        licenseStatus: "pending",
+        playbackAllowed: false,
+        downloadAllowed: false
+      }));
+      if (!tracks.length) throw new Error("تم الوصول لصفحة الألبوم، لكن لم يتم العثور على أسماء الأغاني. قد نحتاج لتعديل محلل الصفحة.");
+      return {
+        info,
+        ok: true,
+        preview: {
+          title: String(album.title || "ألبوم ألبوماتي").slice(0, 120),
+          artistName: String(album.artistName || tracks[0].artistName).slice(0, 100),
+          coverUrl: isValidHttpsUrl(album.coverUrl || "") ? album.coverUrl : "",
+          contentType: "album",
+          sourcePlatform: "albumaty",
+          sourceUrl: info.canonicalUrl,
+          licenseStatus: "pending",
+          playbackAllowed: false,
+          note: "تم استخراج بيانات الألبوم و" + tracks.length + " أغنية. روابط التشغيل غير مفعلة حتى يتم التحقق من رابط مباشر مصرح به.",
+          tracks
+        }
+      };
+    }
+
     // 1. Spotify
     if (info.platform === "spotify") {
       if (spotifyToken) {
