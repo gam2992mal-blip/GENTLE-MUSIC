@@ -34,16 +34,21 @@ export function detectLink(rawUrl) {
   const host = u.hostname.toLowerCase();
   const path = u.pathname;
 
-  // Albumaty — no official public licensed API
-  if (host.includes("albumaty")) {
-    return {
-      supported: false,
-      blocked: true,
-      platform: "albumaty",
-      contentType: "track",
-      message:
-        "روابط ألبوماتي (Albumaty) غير مدعومة للاستيراد أو البث التلقائي لعدم توفر واجهة API رسمية مرخصة. يُرجى استخدام مصدر مرخّص أو رفع الملف المرخّص مباشرةً.",
-    };
+  // Albumaty — allow only direct audio files when the owner has authorized playback.
+  // Albumaty pages/catalog links remain blocked; direct MP3/audio URLs continue to
+  // the direct-audio handler below and are not treated as a catalog/API import.
+  if (host === "albumaty.com" || host.endsWith(".albumaty.com")) {
+    const isDirectAudio = AUDIO_EXT_RE.test(path) || AUDIO_EXT_RE.test(url);
+    if (!isDirectAudio) {
+      return {
+        supported: false,
+        blocked: true,
+        platform: "albumaty",
+        contentType: "track",
+        message:
+          "روابط صفحات ألبوماتي غير مدعومة للاستيراد التلقائي. استخدم رابط ملف صوتي مباشر مصرح بتشغيله.",
+      };
+    }
   }
 
   // Spotify
