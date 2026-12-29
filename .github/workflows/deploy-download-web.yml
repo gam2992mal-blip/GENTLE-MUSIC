@@ -1,4 +1,4 @@
-name: Deploy Download Website to GitHub Pages
+name: Deploy GENTLE MUSIC Website and Admin to GitHub Pages
 
 on:
   push:
@@ -7,6 +7,7 @@ on:
       - master
     paths:
       - "download-web/**"
+      - "admin-web/**"
       - ".github/workflows/deploy-download-web.yml"
   workflow_dispatch:
 
@@ -21,7 +22,7 @@ concurrency:
 
 jobs:
   deploy:
-    name: Deploy download-web
+    name: Deploy website and admin
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
@@ -33,10 +34,17 @@ jobs:
       - name: Setup GitHub Pages
         uses: actions/configure-pages@v5
 
-      - name: Upload download-web artifact
+      - name: Prepare website and admin files
+        run: |
+          mkdir -p _site/admin-web
+          cp -R download-web/. _site/
+          cp -R admin-web/. _site/admin-web/
+          touch _site/.nojekyll
+
+      - name: Upload website artifact
         uses: actions/upload-pages-artifact@v3
         with:
-          path: download-web
+          path: _site
 
       - name: Deploy to GitHub Pages
         id: deployment
