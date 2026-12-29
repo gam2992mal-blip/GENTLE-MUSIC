@@ -13,7 +13,7 @@ import {
   Timestamp,
 } from "https://www.gstatic.com/firebasejs/11.4.0/firebase-firestore.js";
 import { getStorage, ref as storageRef, uploadBytesResumable, getDownloadURL } from "https://www.gstatic.com/firebasejs/11.4.0/firebase-storage.js";
-import { detectLink, fetchImportPreview, isValidHttpsUrl } from "./importer.js";
+import { detectLink, fetchImportPreview, isValidHttpsUrl } from "./importer.js?v=20261230-1";
 import {
   HOME_SECTION_LABELS,
   DEFAULT_HOME_SECTIONS,
