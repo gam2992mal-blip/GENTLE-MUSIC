@@ -1,0 +1,657 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="robots" content="noindex, nofollow" />
+  <meta name="theme-color" content="#a855f7" />
+  <title>GENTLE MUSIC ADMIN — لوحة الإدارة المستقلة</title>
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@500;600;700;800;900&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <!-- Admin-Only Login Gate -->
+  <section id="authScreen" class="auth-screen">
+    <div class="auth-card">
+      <div class="brand-mark">G</div>
+      <h1>GENTLE MUSIC ADMIN</h1>
+      <div class="auth-subtitle">لوحة إدارة جنتل ميوزك المستقلة</div>
+      <p class="auth-note">
+        بوابة خاصة بالمديرين والمشرفين المصرّح لهم فقط (مدير رئيسي • مشرف محتوى • مشرف دعم). لا يُسمح بدخول المستخدمين العاديين ولا توجد واجهة مستهلكين هنا.
+      </p>
+      <button id="loginBtn" class="btn full">🔐 تسجيل دخول الإدارة عبر Google</button>
+      <div id="authChecking" class="callout hidden" style="margin-top:14px;">جارٍ التحقق من صلاحيات الإدارة على خادم Firebase...</div>
+      <div id="authError" class="auth-error hidden"></div>
+      <div class="auth-security-list">
+        <div>✓ صلاحيات منفصلة على قاعدة البيانات (مدير رئيسي / محتوى / دعم)</div>
+        <div>✓ لا توجد كلمات مرور أو مفاتيح سرية داخل ملفات الموقع</div>
+        <div>✓ حماية كاملة للبيانات الشخصية والمحادثات الخاصة</div>
+        <div>✓ مرتبط مباشرةً بقاعدة بيانات تطبيق Android</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Main Admin Shell -->
+  <div id="adminShell" class="shell hidden">
+    <div id="drawerBackdrop" class="drawer-backdrop"></div>
+
+    <aside id="sidebar" class="sidebar">
+      <div class="sidebar-brand">
+        <div class="brand-mark small">G</div>
+        <div>
+          <div class="title">GENTLE MUSIC</div>
+          <div class="sub">ADMIN PANEL</div>
+        </div>
+      </div>
+
+      <div class="nav-group">
+        <div class="nav-label">لوحة التحكم</div>
+        <button class="nav-btn active" data-tab="stats" data-roles="owner,admin,content_mod,support_mod"><span class="ico">📊</span><span>الرئيسية والإحصائيات</span></button>
+
+        <div class="nav-label">إدارة الموسيقى</div>
+        <button class="nav-btn" data-tab="tracks" data-roles="owner,admin,content_mod"><span class="ico">🎵</span><span>الأغاني والرفع والجدولة</span></button>
+        <button class="nav-btn" data-tab="albums" data-roles="owner,admin,content_mod"><span class="ico">💿</span><span>الألبومات</span></button>
+        <button class="nav-btn" data-tab="artists" data-roles="owner,admin,content_mod"><span class="ico">🎤</span><span>المطربون</span></button>
+        <button class="nav-btn" data-tab="import" data-roles="owner,admin,content_mod"><span class="ico">🔗</span><span>استيراد الروابط</span></button>
+
+        <div class="nav-label">التحكم والنمو</div>
+        <button class="nav-btn" data-tab="appcontrol" data-roles="owner,admin,support_mod"><span class="ico">📱</span><span>التحكم في التطبيق</span></button>
+        <button class="nav-btn" data-tab="users" data-roles="owner,admin,support_mod"><span class="ico">👥</span><span>المستخدمون والمشرفون</span></button>
+        <button class="nav-btn" data-tab="payments" data-roles="owner,admin,support_mod"><span class="ico">💳</span><span>الاشتراكات والمدفوعات</span><span id="badgePendingPay" class="nav-badge warn hidden">0</span></button>
+        <button class="nav-btn" data-tab="ads" data-roles="owner,admin,content_mod"><span class="ico">📢</span><span>الإعلانات وأكواد الخصم</span></button>
+
+        <div class="nav-label">النظام والحوكمة</div>
+        <button class="nav-btn" data-tab="reports" data-roles="owner,admin,support_mod"><span class="ico">🛡️</span><span>الخصوصية وحقوق النشر</span><span id="badgeOpenRep" class="nav-badge warn hidden">0</span></button>
+        <button class="nav-btn" data-tab="release" data-roles="owner,admin"><span class="ico">📦</span><span>إدارة إصدار التطبيق</span></button>
+        <button class="nav-btn" data-tab="backup" data-roles="owner,admin"><span class="ico">💾</span><span>النسخ الاحتياطي والسجل</span></button>
+      </div>
+
+      <div class="sidebar-footer">
+        <div class="admin-pill">
+          <strong id="adminRoleLabel">مشرف موثّق</strong>
+          <span id="adminEmailLabel">—</span>
+        </div>
+        <button id="logoutBtn" class="btn secondary full sm">تسجيل الخروج</button>
+      </div>
+    </aside>
+
+    <div class="main-area">
+      <header class="topbar">
+        <div class="topbar-title-wrap">
+          <button id="menuToggle" class="menu-toggle" aria-label="فتح القائمة">☰</button>
+          <div>
+            <h2 id="pageTitle">الرئيسية والإحصائيات</h2>
+            <div class="topbar-sub">مرتبط حيًا بقاعدة بيانات تطبيق GENTLE MUSIC</div>
+          </div>
+        </div>
+        <div class="topbar-actions">
+          <span class="badge green">● متصل بـ Firebase</span>
+          <button id="quickImportBtn" class="btn secondary sm">🔗 استيراد رابط</button>
+          <button id="quickUploadBtn" class="btn sm">+ إضافة أغنية</button>
+        </div>
+      </header>
+
+      <main class="content">
+        <!-- 1. STATS -->
+        <section id="tab-stats">
+          <div class="row-between" style="margin-bottom:14px;">
+            <div class="card-desc">ملخص حي للمنصة — يمكنك التبديل بين الإحصائيات اليومية والشهرية</div>
+            <div class="seg-toggle">
+              <button id="statsDailyBtn" class="seg-btn active" type="button">إحصائيات يومية (آخر 7 أيام)</button>
+              <button id="statsMonthlyBtn" class="seg-btn" type="button">إحصائيات شهرية (آخر 6 شهور)</button>
+            </div>
+          </div>
+
+          <div class="stats-grid">
+            <div class="stat-card"><div class="stat-label">إجمالي المستخدمين</div><div id="statUsers" class="stat-value">0</div></div>
+            <div class="stat-card gold"><div class="stat-label">المشتركون (Premium)</div><div id="statPremium" class="stat-value">0</div></div>
+            <div class="stat-card red"><div class="stat-label">طلبات الاشتراك الجديدة</div><div id="statNewOrders" class="stat-value">0</div></div>
+            <div class="stat-card sky"><div class="stat-label">الأغاني والمقاطع</div><div id="statTracks" class="stat-value">0</div></div>
+            <div class="stat-card"><div class="stat-label">الألبومات</div><div id="statAlbums" class="stat-value">0</div></div>
+            <div class="stat-card"><div class="stat-label">المطربون</div><div id="statArtists" class="stat-value">0</div></div>
+            <div class="stat-card sky"><div class="stat-label">إجمالي مرات الاستماع</div><div id="statPlays" class="stat-value">0</div></div>
+            <div class="stat-card green"><div class="stat-label">الإيرادات المؤكدة</div><div id="statRevenue" class="stat-value">0 ج.م</div></div>
+          </div>
+
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-head">
+                <div>
+                  <h3 id="chartTitle">النشاط اليومي (آخر 7 أيام)</h3>
+                  <div class="card-desc">طلبات الدفع والمستخدمين والمقاطع المضافة</div>
+                </div>
+              </div>
+              <div class="chart-box"><canvas id="periodChart" class="chart-canvas"></canvas></div>
+            </div>
+            <div class="card">
+              <div class="card-head">
+                <div>
+                  <h3>أكثر المقاطع استماعًا</h3>
+                  <div class="card-desc">تحديث فوري من تطبيق Android</div>
+                </div>
+              </div>
+              <div id="topTracksBox" class="preview-list"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 2. TRACKS -->
+        <section id="tab-tracks" class="hidden">
+          <div class="card">
+            <div class="card-head">
+              <div>
+                <h3>إضافة أو رفع أغنية مرخّصة مع الغلاف والجدولة</h3>
+                <div class="card-desc">يمكنك الحفظ كمسودة، أو النشر الفوري (عند تأكيد الترخيص)، أو جدولة النشر بالتاريخ والساعة</div>
+              </div>
+              <button id="publishDueBtn" class="btn secondary sm">⏰ نشر الجدولات المستحقة</button>
+            </div>
+
+            <div class="grid-3">
+              <label class="field">اسم الأغنية *<input id="tTitle" placeholder="مثال: ليل القاهرة" /></label>
+              <label class="field">اسم المطرب *<input id="tArtist" placeholder="اسم المطرب" /></label>
+              <label class="field">الألبوم<input id="tAlbumTitle" placeholder="اختياري" /></label>
+              <label class="field">الدولة<input id="tCountry" value="Egypt" /></label>
+              <label class="field">النوع الموسيقي<input id="tGenre" value="Pop" /></label>
+              <label class="field">المزاج<select id="tMood"><option value="Chill">Chill</option><option value="Happy">Happy</option><option value="Sad">Sad</option><option value="Focus">Focus</option><option value="Workout">Workout</option><option value="Night">Night</option></select></label>
+              <label class="field">نوع المحتوى<select id="tType"><option value="song">أغنية</option><option value="podcast">بودكاست</option><option value="book">كتاب صوتي</option></select></label>
+              <label class="field">المدة (ثانية)<input id="tDuration" type="number" value="180" min="0" max="86400" /></label>
+              <label class="field">صاحب الحقوق / المصدر *<input id="tRights" placeholder="اسم الشركة أو المالك المرخّص" /></label>
+              <label class="field">حالة الترخيص<select id="tLicense"><option value="licensed">مرخّص رسميًا (licensed)</option><option value="creative_commons">Creative Commons</option><option value="public_domain">ملكية عامة (public_domain)</option><option value="demo_synth">تجريبي داخلي (demo_synth)</option><option value="pending">قيد المراجعة (مسودة غير منشورة)</option></select></label>
+              <label class="field">سنة الإصدار<input id="tYear" type="number" value="2026" min="1900" max="2100" /></label>
+              <label class="field">ترتيب الظهور (الأصغر أولًا)<input id="tSortOrder" type="number" value="100" min="0" /></label>
+            </div>
+
+            <div class="grid-3" style="margin-top:10px;">
+              <label class="field">جدولة النشر (التاريخ والساعة — اختياري)<input id="tScheduleAt" type="datetime-local" /></label>
+              <label class="field">لون المشغل<input id="tAccent" type="color" value="#a855f7" style="padding:4px;" /></label>
+              <label class="field">مصدر المحتوى<input id="tSourcePlatform" value="admin_upload" placeholder="admin_upload / label / archive_org" /></label>
+            </div>
+
+            <div class="grid-2" style="margin-top:12px;">
+              <div class="card" style="margin:0;padding:14px;">
+                <label class="field">رابط الصوت المباشر (HTTPS أو local://synth/...)<input id="tUrl" dir="ltr" placeholder="https://example.com/song.mp3" /></label>
+                <label class="field" style="margin-top:8px;">أو رفع ملف صوتي مرخّص (يتطلب تفعيل Firebase Storage)<input id="tAudioFile" type="file" accept="audio/*" /></label>
+                <div class="progress-bar"><div id="audioUploadBar" class="progress-fill"></div></div>
+                <div id="audioUploadStatus" class="topbar-sub" style="margin-top:4px;"></div>
+              </div>
+              <div class="card" style="margin:0;padding:14px;">
+                <label class="field">رابط صورة الغلاف (HTTPS)<input id="tCoverUrl" dir="ltr" placeholder="https://example.com/cover.jpg" /></label>
+                <label class="field" style="margin-top:8px;">أو رفع صورة الغلاف (يتطلب تفعيل Firebase Storage)<input id="tCoverFile" type="file" accept="image/*" /></label>
+                <div class="progress-bar"><div id="coverUploadBar" class="progress-fill"></div></div>
+                <div id="coverUploadStatus" class="topbar-sub" style="margin-top:4px;"></div>
+              </div>
+            </div>
+
+            <label class="field" style="margin-top:12px;">كلمات متزامنة (اختياري — بصيغة [00:12] النص)<textarea id="tLyrics" placeholder="[00:00] سطر البداية..."></textarea></label>
+
+            <div class="grid-3" style="margin-top:12px;">
+              <label class="checkbox-row"><input id="tPlaybackOk" type="checkbox" checked /><span>السماح بالتشغيل داخل التطبيق</span></label>
+              <label class="checkbox-row"><input id="tDownloadOk" type="checkbox" /><span>السماح بالتنزيل لمشتركي Premium</span></label>
+              <label class="checkbox-row"><input id="tFeatured" type="checkbox" /><span>تمييز كمحتوى مميز (Featured)</span></label>
+            </div>
+            <label class="checkbox-row" style="margin-top:8px;"><input id="tLicenseOk" type="checkbox" /><span>أؤكد امتلاك الترخيص القانوني اللازم قبل نشر هذا المقطع للجمهور (إلزامي للنشر).</span></label>
+
+            <div class="row" style="margin-top:14px;">
+              <button id="addTrackBtn" class="btn">✅ حفظ ونشر / جدولة</button>
+              <button id="saveDraftBtn" class="btn secondary" type="button">📝 حفظ كمسودة</button>
+            </div>
+            <div class="topbar-sub" style="margin-top:8px;">
+              ملاحظة تقنية: النشر التلقائي في الخلفية في تمام الساعة المجدولة يتطلب إعداد <strong>Firebase Cloud Functions</strong>؛ حاليًا تُحفظ الجدولة في قاعدة البيانات ويمكنك نشر المقاطع المستحقة بضغطة واحدة عبر زر <strong>«نشر الجدولات المستحقة»</strong>.
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <h3>إدارة الأغاني المسجّلة وتراخيصها</h3>
+              <div class="row">
+                <select id="trackStatusFilter" style="max-width:170px;">
+                  <option value="all">كل الحالات</option>
+                  <option value="published">منشور</option>
+                  <option value="draft">مسودة / قيد المراجعة</option>
+                  <option value="scheduled">مجدول</option>
+                  <option value="featured">مميز</option>
+                </select>
+                <input id="trackSearch" placeholder="ابحث بالعنوان أو المطرب..." style="max-width:240px;" />
+              </div>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>الغلاف</th><th>العنوان / المطرب</th><th>الترخيص</th><th>الحالة / الجدولة</th><th>الترتيب</th><th>الاستماع</th><th>إجراءات</th></tr></thead>
+                <tbody id="tracksTable"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- 3. ALBUMS -->
+        <section id="tab-albums" class="hidden">
+          <div class="card">
+            <h3>إضافة ألبوم جديد</h3>
+            <div class="grid-3" style="margin-top:10px;">
+              <label class="field">اسم الألبوم *<input id="albTitle" placeholder="مثال: ليالي البنفسج" /></label>
+              <label class="field">اسم المطرب *<input id="albArtist" placeholder="اسم الفنان" /></label>
+              <label class="field">الدولة<input id="albCountry" value="Egypt" /></label>
+              <label class="field">النوع<input id="albGenre" value="Pop" /></label>
+              <label class="field">سنة الإصدار<input id="albYear" type="number" value="2026" min="1900" max="2100" /></label>
+              <label class="field">ترتيب الظهور<input id="albSortOrder" type="number" value="100" min="0" /></label>
+            </div>
+            <div class="grid-2" style="margin-top:10px;">
+              <label class="field">رابط صورة الألبوم (HTTPS)<input id="albCoverUrl" dir="ltr" placeholder="https://..." /></label>
+              <label class="field">أو رفع صورة الألبوم<input id="albCoverFile" type="file" accept="image/*" /></label>
+            </div>
+            <div class="row" style="margin-top:12px;">
+              <label class="checkbox-row"><input id="albPublished" type="checkbox" checked /><span>نشر الألبوم</span></label>
+              <label class="checkbox-row"><input id="albFeatured" type="checkbox" /><span>ألبوم مميز</span></label>
+              <button id="addAlbumBtn" class="btn">حفظ الألبوم</button>
+            </div>
+          </div>
+          <div class="card">
+            <h3>الألبومات المسجّلة</h3>
+            <div class="table-wrap" style="margin-top:10px;">
+              <table>
+                <thead><tr><th>الغلاف</th><th>الألبوم</th><th>المطرب</th><th>الترتيب</th><th>الحالة</th><th>إجراءات</th></tr></thead>
+                <tbody id="albumsTable"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- 4. ARTISTS -->
+        <section id="tab-artists" class="hidden">
+          <div class="card">
+            <h3>إضافة مطرب جديد</h3>
+            <div class="grid-3" style="margin-top:10px;">
+              <label class="field">اسم المطرب *<input id="artName" placeholder="اسم المطرب أو الفرقة" /></label>
+              <label class="field">الدولة<input id="artCountry" value="Egypt" /></label>
+              <label class="field">النوع<input id="artGenre" value="Pop" /></label>
+              <label class="field">رابط الصورة (HTTPS)<input id="artAvatarUrl" dir="ltr" placeholder="https://..." /></label>
+              <label class="field">رفع صورة المطرب<input id="artAvatarFile" type="file" accept="image/*" /></label>
+              <label class="field">نبذة مختصرة<input id="artBio" placeholder="تعريف قصير بالمطرب" /></label>
+            </div>
+            <div class="row" style="margin-top:12px;">
+              <label class="checkbox-row"><input id="artVerified" type="checkbox" checked /><span>مطرب موثّق</span></label>
+              <button id="addArtistBtn" class="btn">حفظ المطرب</button>
+            </div>
+          </div>
+          <div class="card">
+            <h3>المطربون المسجّلون</h3>
+            <div class="table-wrap" style="margin-top:10px;">
+              <table>
+                <thead><tr><th>الصورة</th><th>الاسم</th><th>الدولة</th><th>النوع</th><th>التوثيق</th><th>إجراءات</th></tr></thead>
+                <tbody id="artistsTable"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- 5. LINK IMPORTER -->
+        <section id="tab-import" class="hidden">
+          <div class="card">
+            <div class="card-head">
+              <div>
+                <h3>استيراد الأغاني والألبومات والقوائم من المصادر المصرح بها</h3>
+                <div class="card-desc">Internet Archive • Apple Music/iTunes Lookup • Spotify oEmbed (+ توكن مؤقت في الذاكرة) • M3U/M3U8 • JSON • HTTPS مباشر</div>
+              </div>
+              <span class="badge sky">منع التكرار تلقائي</span>
+            </div>
+            <div class="callout warn" style="margin-bottom:12px;">
+              تنويه حقوق الملكية: روابط <strong>ألبوماتي (Albumaty)</strong> والمنصات التي لا توفر API رسميًا مرخّصًا تُحظر تلقائيًا مع تسجيل السبب، وتُحفظ روابط Spotify وApple Music كبيانات مرجعية غير قابلة للبث بانتظار الترخيص.
+            </div>
+            <label class="field">الرابط<input id="impUrl" dir="ltr" placeholder="https://archive.org/details/... أو https://open.spotify.com/track/..." /></label>
+            <div class="grid-2" style="margin-top:10px;">
+              <label class="field">Spotify Bearer Token (اختياري — في الذاكرة فقط ولا يُحفظ)<input id="impSpotifyToken" type="password" dir="ltr" placeholder="اختياري لجلب القوائم الكاملة" /></label>
+              <label class="field">الدولة الافتراضية<input id="impCountry" value="Egypt" /></label>
+            </div>
+            <div class="row" style="margin-top:12px;">
+              <button id="impInspectBtn" class="btn secondary">🔍 فحص الرابط</button>
+              <button id="impPreviewBtn" class="btn">👁️ معاينة المحتوى قبل النشر</button>
+              <button id="impShareBtn" class="btn secondary hidden">↗️ مشاركة الرابط</button>
+            </div>
+            <div id="impStatusBox" class="callout hidden" style="margin-top:12px;"></div>
+            <div id="impPreviewCard" class="card hidden" style="margin-top:12px;margin-bottom:0;">
+              <div class="row-between">
+                <div>
+                  <h3 id="impPrevTitle">—</h3>
+                  <div id="impPrevMeta" class="card-desc">—</div>
+                </div>
+                <div class="row">
+                  <label class="checkbox-row"><input id="impConfirmLicense" type="checkbox" /><span>تأكيد الترخيص للنشر</span></label>
+                  <button id="impConfirmAddBtn" class="btn green">✅ إضافة إلى المكتبة</button>
+                </div>
+              </div>
+              <div id="impPreviewList" class="preview-list"></div>
+            </div>
+          </div>
+
+          <div class="card">
+            <h3>سجل عمليات الاستيراد</h3>
+            <div class="table-wrap" style="margin-top:10px;">
+              <table>
+                <thead><tr><th>المصدر</th><th>النوع</th><th>العنوان</th><th>المضاف</th><th>المكرر</th><th>الحالة</th><th>الرسالة</th></tr></thead>
+                <tbody id="importLogsTable"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- 6. APP CONTROL -->
+        <section id="tab-appcontrol" class="hidden">
+          <div class="grid-2">
+            <div class="card">
+              <h3>إعدادات الصفحة الرئيسية والبانرات والإصدارات</h3>
+              <div style="display:grid;gap:10px;margin-top:10px;">
+                <label class="field">البانر العلوي داخل التطبيق<input id="cfgBanner" /></label>
+                <label class="field">رابط صورة البانر (HTTPS — اختياري)<input id="cfgBannerImage" dir="ltr" placeholder="https://..." /></label>
+                <div class="grid-2">
+                  <label class="field">إصدار التطبيق الحالي<input id="cfgVersion" placeholder="1.0" /></label>
+                  <label class="field">اللون الأساسي<input id="cfgColor" type="color" value="#a855f7" style="padding:4px;" /></label>
+                </div>
+                <label class="field">رابط تحميل التطبيق (APK / Google Play — HTTPS)<input id="cfgDownloadUrl" dir="ltr" placeholder="https://..." /></label>
+                <label class="field">ملاحظات الإصدار<textarea id="cfgReleaseNotes" rows="2" placeholder="أهم التحسينات في هذا الإصدار..."></textarea></label>
+                <label class="checkbox-row"><input id="cfgMaintenance" type="checkbox" /><span>تفعيل وضع الصيانة داخل التطبيق</span></label>
+                <button id="saveAppControlBtn" class="btn">💾 حفظ التحكم في التطبيق</button>
+              </div>
+            </div>
+
+            <div class="card">
+              <h3>إرسال إشعار داخل التطبيق للمستخدمين</h3>
+              <div style="display:grid;gap:10px;margin-top:10px;">
+                <label class="field">المستلم<select id="notifTarget"><option value="ALL">📢 جميع المستخدمين المسجّلين</option></select></label>
+                <label class="field">عنوان الإشعار *<input id="notifTitle" maxlength="120" placeholder="مثال: إصدار جديد الآن" /></label>
+                <label class="field">نص الإشعار *<textarea id="notifBody" maxlength="500" placeholder="رسالة قصيرة واضحة تظهر داخل التطبيق..."></textarea></label>
+                <button id="sendNotifBtn" class="btn gold">🔔 إرسال الإشعار الآن</button>
+                <div id="notifStatus" class="topbar-sub"></div>
+                <div class="topbar-sub">ملاحظة: تصل هذه الإشعارات داخل صندوق الإشعارات في التطبيق فورًا عبر Firestore؛ أما إشعارات النظام عند إغلاق التطبيق فتتطلب إعداد Firebase Cloud Messaging (FCM).</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <div>
+                <h3>ترتيب أقسام الصفحة الرئيسية في التطبيق</h3>
+                <div class="card-desc">استخدم أسهم الأعلى والأسفل لإعادة ترتيب الأقسام ثم احفظ التغييرات</div>
+              </div>
+              <button id="saveSectionsBtn" class="btn sm">حفظ ترتيب الأقسام</button>
+            </div>
+            <div id="sectionOrderList" class="reorder-list"></div>
+          </div>
+        </section>
+
+        <!-- 7. USERS & MODERATORS -->
+        <section id="tab-users" class="hidden">
+          <div id="adminsCard" class="card">
+            <div class="card-head">
+              <div>
+                <h3>إدارة صلاحيات المشرفين (للمدير الرئيسي فقط)</h3>
+                <div class="card-desc">عيّن مشرف محتوى أو مشرف دعم أو مدير رئيسي عبر معرّف المستخدم (UID) — الصلاحيات مفروضة داخل قواعد قاعدة البيانات</div>
+              </div>
+            </div>
+            <div class="grid-3">
+              <label class="field">معرّف المستخدم (UID) *<input id="modUid" dir="ltr" placeholder="انسخ UID من جدول المستخدمين" /></label>
+              <label class="field">الدور / الصلاحية<select id="modRole"><option value="content_mod">مشرف محتوى (content_mod)</option><option value="support_mod">مشرف دعم (support_mod)</option><option value="admin">مدير عام (admin)</option><option value="owner">مدير رئيسي (owner)</option></select></label>
+              <div style="display:flex;align-items:end;"><button id="addModBtn" class="btn full">حفظ صلاحية المشرف</button></div>
+            </div>
+            <div class="table-wrap" style="margin-top:12px;">
+              <table>
+                <thead><tr><th>UID</th><th>الدور</th><th>إجراء</th></tr></thead>
+                <tbody id="adminsTable"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <div>
+                <h3>حسابات المستخدمين</h3>
+                <div class="card-desc">تظهر البيانات الشخصية للمصرح لهم فقط (مدير رئيسي / مشرف دعم)، ولا تُعرض كلمات المرور أو المحادثات الخاصة</div>
+              </div>
+              <input id="userSearch" placeholder="ابحث بالبريد أو UID..." style="max-width:250px;" />
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>البريد / UID</th><th>الدور</th><th>الاشتراك</th><th>الخطة</th><th>الحالة</th><th>إجراءات</th></tr></thead>
+                <tbody id="usersTable"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- 8. PAYMENTS & PLANS -->
+        <section id="tab-payments" class="hidden">
+          <div class="card">
+            <h3>الباقات المجانية والمدفوعة وإعدادات الدفع اليدوي</h3>
+            <div class="grid-3" style="margin-top:10px;">
+              <label class="field">سعر الأسبوعي (ج.م)<input id="cfgWeekly" type="number" min="1" /></label>
+              <label class="field">سعر الشهري (ج.م)<input id="cfgMonthly" type="number" min="1" /></label>
+              <label class="field">سعر السنوي (ج.م)<input id="cfgYearly" type="number" min="1" /></label>
+              <label class="field">بيانات InstaPay اليدوية<input id="cfgInstapay" /></label>
+              <label class="field">تعليمات الدفع النقدي<input id="cfgCash" /></label>
+              <div style="display:flex;align-items:end;"><button id="savePricingBtn" class="btn full">حفظ الأسعار وبيانات الدفع</button></div>
+            </div>
+          </div>
+
+          <div class="card">
+            <h3>طلبات الدفع اليدوية</h3>
+            <div class="table-wrap" style="margin-top:10px;">
+              <table>
+                <thead><tr><th>رقم الطلب</th><th>البريد</th><th>الخطة</th><th>المبلغ</th><th>الطريقة</th><th>رقم المرجع</th><th>الحالة</th><th>قرار</th></tr></thead>
+                <tbody id="paymentsTable"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- 9. ADS & PROMO CODES -->
+        <section id="tab-ads" class="hidden">
+          <div class="grid-2">
+            <div class="card">
+              <h3>إنشاء حملة إعلانية</h3>
+              <div style="display:grid;gap:10px;margin-top:10px;">
+                <label class="field">عنوان الإعلان *<input id="adTitle" placeholder="نص البانر" /></label>
+                <label class="field">اسم المعلن *<input id="adAdvertiser" placeholder="اسم الشركة" /></label>
+                <div class="grid-2">
+                  <label class="field">نوع الإعلان<select id="adType"><option value="image">صورة</option><option value="audio">صوت</option><option value="video">فيديو</option></select></label>
+                  <label class="field">مكان الظهور<select id="adPlacement"><option value="home_banner">بانر الرئيسية</option><option value="player_interstitial">بين الأغاني بالمشغل</option><option value="library_card">بطاقة داخل المكتبة</option><option value="splash">شاشة الترحيب</option></select></label>
+                </div>
+                <div class="grid-2">
+                  <label class="field">الميزانية (ج.م)<input id="adBudget" type="number" value="1000" min="0" /></label>
+                  <label class="field">الفاصل بين الإعلانات (أغاني)<input id="cfgInterval" type="number" min="1" /></label>
+                </div>
+                <label class="field">رابط الوسائط (HTTPS)<input id="adMediaUrl" dir="ltr" placeholder="https://..." /></label>
+                <label class="field">رابط الوجهة (HTTPS)<input id="adTargetUrl" dir="ltr" placeholder="https://..." /></label>
+                <div class="row">
+                  <button id="addAdBtn" class="btn">إضافة الإعلان</button>
+                  <button id="saveAdIntervalBtn" class="btn secondary">حفظ الفاصل</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="card">
+              <h3>إدارة أكواد الخصم (Promo Codes)</h3>
+              <div style="display:grid;gap:10px;margin-top:10px;">
+                <div class="grid-2">
+                  <label class="field">الكود (مثال: GENTLE25) *<input id="promoCode" dir="ltr" maxlength="32" placeholder="GENTLE25" /></label>
+                  <label class="field">نسبة الخصم % *<input id="promoDiscount" type="number" min="1" max="100" value="20" /></label>
+                </div>
+                <div class="grid-2">
+                  <label class="field">الباقات المسموحة<select id="promoScope"><option value="all">جميع الباقات</option><option value="weekly">أسبوعي</option><option value="monthly">شهري</option><option value="yearly">سنوي</option></select></label>
+                  <label class="field">الحد الأقصى للاستخدام<input id="promoMaxUses" type="number" min="0" value="100" /></label>
+                </div>
+                <label class="field">تاريخ الانتهاء<input id="promoExpires" type="date" value="2027-12-31" /></label>
+                <button id="addPromoBtn" class="btn gold">🎟️ إنشاء كود الخصم</button>
+              </div>
+              <div class="table-wrap" style="margin-top:12px;">
+                <table>
+                  <thead><tr><th>الكود</th><th>الخصم</th><th>الباقة</th><th>الاستخدام</th><th>الحالة</th><th>إجراء</th></tr></thead>
+                  <tbody id="promoTable"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <h3>الحملات الإعلانية الحالية</h3>
+            <div class="table-wrap" style="margin-top:10px;">
+              <table>
+                <thead><tr><th>العنوان</th><th>المعلن</th><th>النوع</th><th>المكان</th><th>ظهور / ضغطات</th><th>الحالة</th><th>إجراءات</th></tr></thead>
+                <tbody id="adsTable"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- 10. PRIVACY & COPYRIGHT -->
+        <section id="tab-reports" class="hidden">
+          <div class="card">
+            <h3>بلاغات انتهاك حقوق الملكية والمحتوى</h3>
+            <div class="table-wrap" style="margin-top:10px;">
+              <table>
+                <thead><tr><th>النوع</th><th>المحتوى / المالك</th><th>السبب</th><th>التواصل / الدليل</th><th>الحالة</th><th>قرار</th></tr></thead>
+                <tbody id="reportsTable"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="card">
+            <h3>سياسة الخصوصية وشروط الاستخدام وحقوق النشر</h3>
+            <div style="display:grid;gap:12px;margin-top:10px;">
+              <label class="field">سياسة الخصوصية (بالعربية)<textarea id="cfgPrivacy" rows="4"></textarea></label>
+              <label class="field">شروط الاستخدام (بالعربية)<textarea id="cfgTerms" rows="4"></textarea></label>
+              <div class="callout">
+                <strong>نص حقوق النشر المعتمد:</strong><br />
+                © 2026 GENTLE MUSIC. جميع الحقوق محفوظة.<br />
+                تصميم التطبيق وهويته البصرية والمحتوى الأصلي الخاص به مملوكة لأصحاب المشروع. لا يجوز نسخها أو إعادة نشرها دون إذن مسبق.<br />
+                جميع الأغاني والصور والعلامات التجارية التابعة لأطراف أخرى مملوكة لأصحاب حقوقها، وتُستخدم وفق التراخيص الممنوحة.
+              </div>
+              <button id="saveLegalBtn" class="btn" style="width:fit-content;">💾 حفظ السياسات والنصوص</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- 11. APP RELEASE MANAGER -->
+        <section id="tab-release" class="hidden">
+          <div class="card">
+            <div class="card-head">
+              <div>
+                <h3>إدارة إصدار التطبيق (مربوط بموقع GENTLE MUSIC DOWNLOAD)</h3>
+                <div class="card-desc">عند نشر إصدار جديد هنا، يتحدث زر «تنزيل APK» وحجم الملف والإصدار والصور تلقائيًا على نفس الرابط الثابت لموقع التحميل دون الحاجة لتسجيل دخول الزوار.</div>
+              </div>
+              <span id="relStatusBadge" class="badge gold">قريبًا</span>
+            </div>
+
+            <div class="grid-3">
+              <label class="field">اسم التطبيق المعروض<input id="relAppName" value="GENTLE MUSIC – جنتل ميوزك" /></label>
+              <label class="field">رقم الإصدار *<input id="relVersion" placeholder="1.0" /></label>
+              <label class="field">تاريخ التحديث<input id="relDate" type="date" /></label>
+            </div>
+
+            <div class="grid-2" style="margin-top:12px;">
+              <div class="card" style="margin:0;padding:14px;">
+                <label class="field">رابط ملف APK (HTTPS)<input id="relApkUrl" dir="ltr" placeholder="https://... (اتركه فارغًا لعرض قريبًا)" /></label>
+                <label class="field" style="margin-top:8px;">أو رفع ملف APK جديد (يتطلب تفعيل Firebase Storage)<input id="relApkFile" type="file" accept=".apk,application/vnd.android.package-archive" /></label>
+                <div class="progress-bar"><div id="relApkBar" class="progress-fill"></div></div>
+                <div id="relApkStatus" class="topbar-sub" style="margin-top:4px;"></div>
+                <label class="field" style="margin-top:8px;">حجم الملف (يُحسب تلقائيًا عند الرفع)<input id="relApkSize" placeholder="مثال: 33 MB" /></label>
+              </div>
+
+              <div class="card" style="margin:0;padding:14px;">
+                <label class="field">صور التطبيق (رابط HTTPS واحد في كل سطر)<textarea id="relScreenshots" dir="ltr" rows="4" placeholder="https://.../screen1.jpg"></textarea></label>
+                <label class="field" style="margin-top:8px;">رفع صورة جديدة لإضافتها للمعرض<input id="relShotFile" type="file" accept="image/*" /></label>
+                <div class="progress-bar"><div id="relShotBar" class="progress-fill"></div></div>
+                <div id="relShotStatus" class="topbar-sub" style="margin-top:4px;"></div>
+              </div>
+            </div>
+
+            <label class="field" style="margin-top:12px;">مميزات التحديث الجديد (تظهر في قسم «التحديثات الجديدة»)<textarea id="relNotes" rows="4" placeholder="• تحسين سرعة المشغل&#10;• إضافة استيراد الروابط الرسمية..."></textarea></label>
+
+            <div class="row" style="margin-top:12px;">
+              <label class="checkbox-row"><input id="relPublished" type="checkbox" /><span>تفعيل ونشر هذا الإصدار على موقع التحميل (إذا أوقفته أو تركت الرابط فارغًا يظهر «قريبًا»)</span></label>
+            </div>
+
+            <div class="row" style="margin-top:14px;">
+              <button id="saveReleaseBtn" class="btn">🚀 نشر الإصدار على موقع التحميل</button>
+              <span class="topbar-sub">تُنسخ سياسة الخصوصية وشروط الاستخدام الحالية تلقائيًا لصفحات موقع التحميل (دون أي بيانات حساسة).</span>
+            </div>
+          </div>
+        </section>
+
+        <!-- 12. BACKUP & AUDIT LOGS -->
+        <section id="tab-backup" class="hidden">
+          <div class="grid-2">
+            <div class="card">
+              <h3>تصدير نسخة احتياطية (JSON)</h3>
+              <p class="card-desc" style="margin-bottom:12px;">تصدّر بيانات المكتبة والإعدادات فقط (الأغاني، الألبومات، المطربون، القوائم الرسمية، الإعلانات، أكواد الخصم، وإعدادات التطبيق) — بدون أي بيانات شخصية أو كلمات مرور.</p>
+              <button id="exportBackupBtn" class="btn">⬇️ تحميل النسخة الاحتياطية الآن</button>
+            </div>
+            <div class="card">
+              <h3>استعادة نسخة احتياطية</h3>
+              <p class="card-desc" style="margin-bottom:12px;">اختر ملف JSON سبق تصديره من هذه اللوحة. سيتم التحقق من أمان الروابط والتراخيص وطلب تأكيدك قبل أي كتابة في قاعدة البيانات.</p>
+              <input id="restoreFileInput" type="file" accept=".json,application/json" />
+              <div id="restorePreviewBox" class="callout hidden" style="margin-top:10px;"></div>
+              <button id="restoreBackupBtn" class="btn gold hidden" style="margin-top:10px;">♻️ تأكيد استعادة النسخة الاحتياطية</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <h3>سجل عمليات الإضافة والتعديل والحذف (غير قابل للتعديل)</h3>
+            <div class="table-wrap" style="margin-top:10px;">
+              <table>
+                <thead><tr><th>المشرف (UID)</th><th>العملية</th><th>الهدف</th><th>التوقيت</th></tr></thead>
+                <tbody id="auditLogsTable"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <!-- Edit Track Modal -->
+  <div id="editTrackModal" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <div class="row-between" style="margin-bottom:12px;">
+        <h3>تعديل الأغنية والترخيص والجدولة</h3>
+        <button id="closeEditTrackBtn" class="btn secondary sm">إغلاق</button>
+      </div>
+      <div class="grid-2">
+        <label class="field">اسم الأغنية<input id="etTitle" /></label>
+        <label class="field">اسم المطرب<input id="etArtist" /></label>
+        <label class="field">صاحب الحقوق<input id="etRights" /></label>
+        <label class="field">حالة الترخيص<select id="etLicense"><option value="licensed">licensed</option><option value="creative_commons">creative_commons</option><option value="public_domain">public_domain</option><option value="demo_synth">demo_synth</option><option value="pending">pending (مسودة)</option></select></label>
+        <label class="field">الترتيب<input id="etSortOrder" type="number" min="0" /></label>
+        <label class="field">جدولة النشر<input id="etScheduleAt" type="datetime-local" /></label>
+      </div>
+      <label class="field" style="margin-top:10px;">رابط الصوت (HTTPS أو local://synth/)<input id="etAudioUrl" dir="ltr" /></label>
+      <label class="field" style="margin-top:10px;">رابط الغلاف (HTTPS)<input id="etCoverUrl" dir="ltr" /></label>
+      <div class="grid-2" style="margin-top:10px;">
+        <label class="checkbox-row"><input id="etPublished" type="checkbox" /><span>منشور للجمهور</span></label>
+        <label class="checkbox-row"><input id="etFeatured" type="checkbox" /><span>محتوى مميز</span></label>
+        <label class="checkbox-row"><input id="etPlayback" type="checkbox" /><span>السماح بالتشغيل</span></label>
+        <label class="checkbox-row"><input id="etDownload" type="checkbox" /><span>السماح بالتنزيل</span></label>
+      </div>
+      <div class="row" style="margin-top:14px;">
+        <button id="saveEditTrackBtn" class="btn">💾 حفظ التعديلات</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Confirm Action Modal -->
+  <div id="confirmModal" class="modal-backdrop hidden">
+    <div class="modal-card narrow">
+      <h3 id="confirmTitle">تأكيد العملية</h3>
+      <p id="confirmMessage" class="card-desc" style="margin:10px 0 18px;"></p>
+      <div class="row" style="justify-content:flex-end;">
+        <button id="confirmCancelBtn" class="btn secondary">إلغاء</button>
+        <button id="confirmOkBtn" class="btn red">تأكيد</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toastContainer" class="toast-container"></div>
+  <script type="module" src="./app.js"></script>
+</body>
+</html>

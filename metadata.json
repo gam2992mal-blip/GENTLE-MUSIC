@@ -1,0 +1,6 @@
+{
+  "name": "Gentle Music",
+  "description": "تطبيق موسيقى وتواصل اجتماعي احترافي (GENTLE MUSIC – جنتل ميوزك) بهوية سوداء وبنفسجية، مع مشغل Media3، شات لحظي، نظام إعلانات واشتراكات Premium، ولوحة تحكم عربية متكاملة.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

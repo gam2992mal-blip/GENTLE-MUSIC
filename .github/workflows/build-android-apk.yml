@@ -1,0 +1,236 @@
+name: Build Android APK & Publish Release
+
+on:
+  push:
+    branches:
+      - main
+      - master
+    tags:
+      - "v*"
+  pull_request:
+    branches:
+      - main
+      - master
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: "Optional release tag (e.g. v1.0.1). Leave empty to auto-generate."
+        required: false
+        type: string
+      publish_release:
+        description: "Publish generated APK to GitHub Releases"
+        required: false
+        default: true
+        type: boolean
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-apk-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-apk:
+    name: Build APK
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    outputs:
+      version_name: ${{ steps.meta.outputs.version_name }}
+      version_code: ${{ steps.meta.outputs.version_code }}
+      tag_name: ${{ steps.meta.outputs.tag_name }}
+      apk_size: ${{ steps.verify.outputs.apk_size }}
+      has_release_apk: ${{ steps.release_apk.outputs.built }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Make gradlew executable
+        run: chmod +x ./gradlew
+
+      - name: Extract app version metadata
+        id: meta
+        env:
+          INPUT_TAG: ${{ inputs.release_tag }}
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+          RUN_NUMBER: ${{ github.run_number }}
+        run: |
+          VERSION_NAME=$(grep -m1 'versionName' app/build.gradle.kts | sed -E 's/.*"([^"]+)".*/\1/')
+          VERSION_CODE=$(grep -m1 'versionCode' app/build.gradle.kts | sed -E 's/[^0-9]*([0-9]+).*/\1/')
+          VERSION_NAME="${VERSION_NAME:-1.0}"
+          VERSION_CODE="${VERSION_CODE:-1}"
+
+          if [ "${REF_TYPE}" = "tag" ]; then
+            TAG_NAME="${REF_NAME}"
+          elif [ -n "${INPUT_TAG}" ]; then
+            TAG_NAME="${INPUT_TAG}"
+          else
+            TAG_NAME="v${VERSION_NAME}-build.${RUN_NUMBER}"
+          fi
+
+          echo "version_name=${VERSION_NAME}" >> "$GITHUB_OUTPUT"
+          echo "version_code=${VERSION_CODE}" >> "$GITHUB_OUTPUT"
+          echo "tag_name=${TAG_NAME}" >> "$GITHUB_OUTPUT"
+          echo "Detected versionName=${VERSION_NAME}, versionCode=${VERSION_CODE}, tag=${TAG_NAME}"
+
+      - name: Ensure google-services.json if secret is provided
+        env:
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+        run: |
+          if [ ! -f app/google-services.json ] && [ -n "${GOOGLE_SERVICES_JSON}" ]; then
+            printf '%s' "${GOOGLE_SERVICES_JSON}" > app/google-services.json
+            echo "Wrote app/google-services.json from GitHub Secret."
+          elif [ -f app/google-services.json ]; then
+            echo "Using existing app/google-services.json in repository."
+          else
+            echo "::warning::app/google-services.json is missing. Add GOOGLE_SERVICES_JSON secret to enable Firebase."
+          fi
+
+      - name: Prepare debug keystore
+        run: |
+          if [ -f debug.keystore ]; then
+            echo "Using existing debug.keystore."
+          elif [ -f debug.keystore.base64 ]; then
+            tr -d '\r\n ' < debug.keystore.base64 | base64 -d > debug.keystore
+            echo "Decoded debug.keystore from debug.keystore.base64."
+          else
+            keytool -genkeypair -v \
+              -storetype PKCS12 \
+              -keystore debug.keystore \
+              -storepass android \
+              -alias androiddebugkey \
+              -keypass android \
+              -keyalg RSA \
+              -keysize 2048 \
+              -validity 10000 \
+              -dname "CN=Android Debug,O=Android,C=US"
+            echo "Generated temporary CI debug.keystore."
+          fi
+
+      - name: Build debug APK
+        run: ./gradlew :app:assembleDebug --no-daemon --stacktrace
+
+      - name: Verify and stage debug APK
+        id: verify
+        env:
+          VERSION_NAME: ${{ steps.meta.outputs.version_name }}
+        run: |
+          SRC="app/build/outputs/apk/debug/app-debug.apk"
+          if [ ! -f "${SRC}" ]; then
+            echo "::error::Expected APK not found at ${SRC}"
+            exit 1
+          fi
+          SIZE_BYTES=$(wc -c < "${SRC}")
+          if [ "${SIZE_BYTES}" -lt 100000 ]; then
+            echo "::error::Generated APK is unexpectedly small (${SIZE_BYTES} bytes)"
+            exit 1
+          fi
+          SIZE_MB=$(awk -v b="${SIZE_BYTES}" 'BEGIN { printf "%.1f MB", b / 1048576 }')
+          mkdir -p release-assets
+          cp "${SRC}" release-assets/app-debug.apk
+          cp "${SRC}" "release-assets/gentle-music-v${VERSION_NAME}-debug.apk"
+          echo "apk_size=${SIZE_MB}" >> "$GITHUB_OUTPUT"
+          echo "Verified debug APK: ${SIZE_MB} (${SIZE_BYTES} bytes)"
+
+      - name: Build signed release APK (when signing secrets are configured)
+        id: release_apk
+        env:
+          VERSION_NAME: ${{ steps.meta.outputs.version_name }}
+          RELEASE_KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          if [ -n "${RELEASE_KEYSTORE_BASE64}" ] && [ -n "${STORE_PASSWORD}" ] && [ -n "${KEY_PASSWORD}" ]; then
+            KEYSTORE_PATH="${RUNNER_TEMP}/gentle-music-upload.jks"
+            printf '%s' "${RELEASE_KEYSTORE_BASE64}" | tr -d '\r\n ' | base64 -d > "${KEYSTORE_PATH}"
+            export KEYSTORE_PATH
+            ./gradlew :app:assembleRelease --no-daemon --stacktrace
+            SRC="app/build/outputs/apk/release/app-release.apk"
+            if [ ! -f "${SRC}" ]; then
+              echo "::error::Expected signed release APK not found at ${SRC}"
+              exit 1
+            fi
+            cp "${SRC}" release-assets/app-release.apk
+            cp "${SRC}" "release-assets/gentle-music-v${VERSION_NAME}-release.apk"
+            echo "built=true" >> "$GITHUB_OUTPUT"
+            echo "Built signed release APK."
+          else
+            echo "built=false" >> "$GITHUB_OUTPUT"
+            echo "Release signing secrets not configured; skipping signed release APK."
+          fi
+
+      - name: Generate SHA-256 checksums
+        run: |
+          cd release-assets
+          sha256sum *.apk > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+
+      - name: Upload APK build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: gentle-music-apk-${{ steps.meta.outputs.version_name }}
+          path: release-assets/
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Prepare release notes
+        env:
+          VERSION_NAME: ${{ steps.meta.outputs.version_name }}
+          VERSION_CODE: ${{ steps.meta.outputs.version_code }}
+          APK_SIZE: ${{ steps.verify.outputs.apk_size }}
+          HAS_RELEASE: ${{ steps.release_apk.outputs.built }}
+        run: |
+          cat > release-notes.md <<EOF
+          ## GENTLE MUSIC – جنتل ميوزك (v${VERSION_NAME})
+
+          - **رقم الإصدار:** \`${VERSION_NAME}\` (Build \`${VERSION_CODE}\`)
+          - **حجم ملف APK (Debug):** \`${APK_SIZE}\`
+          - **حزمة التطبيق:** \`com.aistudio.gentlemusic.vnxkqr\`
+          - **توافق النظام:** Android 7.0 (API 24) فأحدث
+
+          ### الملفات المرفقة
+          - \`app-debug.apk\` (رابط ثابت لآخر إصدار تجريبي/تطويري عبر GitHub Releases)
+          - \`gentle-music-v${VERSION_NAME}-debug.apk\`
+          EOF
+          if [ "${HAS_RELEASE}" = "true" ]; then
+            cat >> release-notes.md <<EOF
+          - \`app-release.apk\` (إصدار موقّع بمفتاح النشر الرسمي)
+          - \`gentle-music-v${VERSION_NAME}-release.apk\`
+          EOF
+          fi
+          cat >> release-notes.md <<EOF
+          - \`SHA256SUMS.txt\` (بصمات التحقق من سلامة الملفات)
+
+          © 2026 GENTLE MUSIC. جميع الحقوق محفوظة.
+          EOF
+
+      - name: Publish APK to GitHub Releases
+        if: >-
+          (github.event_name == 'push' && (startsWith(github.ref, 'refs/tags/v') || github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master')) ||
+          (github.event_name == 'workflow_dispatch' && inputs.publish_release != false)
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.meta.outputs.tag_name }}
+          name: "GENTLE MUSIC v${{ steps.meta.outputs.version_name }}"
+          body_path: release-notes.md
+          make_latest: "true"
+          draft: false
+          prerelease: false
+          files: |
+            release-assets/*.apk
+            release-assets/SHA256SUMS.txt

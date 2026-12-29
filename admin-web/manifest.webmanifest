@@ -1,0 +1,11 @@
+{
+  "name": "GENTLE MUSIC ADMIN",
+  "short_name": "GM Admin",
+  "description": "لوحة إدارة GENTLE MUSIC – جنتل ميوزك المستقلة",
+  "lang": "ar",
+  "dir": "rtl",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#06040a",
+  "theme_color": "#a855f7"
+}
