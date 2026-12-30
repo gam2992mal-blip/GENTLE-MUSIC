@@ -1008,21 +1008,28 @@ function bindEvents() {
   $("impConfirmAddBtn").onclick = async () => {
     const p = state.pendingPreview; if (!p) return;
     const confirmed = $("impConfirmLicense").checked;
-    let added = 0, skipped = 0; const ids = [];
+    let added = 0, skipped = 0, failed = 0, drafts = 0; const ids = [];
     for (const t of p.tracks) {
       if (isDuplicateTrack(t)) { skipped++; continue; }
-      const pub = t.licenseStatus !== "pending" && t.playbackAllowed && confirmed;
+      const hasPlayableUrl = typeof t.audioUrl === "string" && t.audioUrl.startsWith("https://");
+      const pub = hasPlayableUrl && t.licenseStatus !== "pending" && t.playbackAllowed === true && confirmed;
       const id = docId("imp_trk");
-      await setDoc(doc(db, "tracks", id), {
-        title: t.title, artistName: t.artistName, albumTitle: t.albumTitle || "", country: t.country || "Egypt", genre: t.genre || "Pop",
-        mood: "Chill", mediaType: "song", durationSec: Number(t.durationSec || 0), coverUrl: t.coverUrl || "", coverKey: "midnight",
-        audioUrl: t.audioUrl, rightsHolder: t.rightsHolder || p.artistName, licenseStatus: t.licenseStatus || "pending",
-        downloadAllowed: pub && Boolean(t.downloadAllowed), playbackAllowed: Boolean(t.playbackAllowed), featured: false, sortOrder: 100,
-        scheduledPublishAt: null, published: pub, playCount: 0, trendScore: 0, accentHex: "#a855f7", releaseYear: 2026, lyricsText: "",
-        createdBy: currentAdmin.uid, sourcePlatform: p.sourcePlatform, sourceUrl: t.sourceUrl || p.sourceUrl, externalId: t.externalId || "",
-        createdAt: serverTimestamp(), updatedAt: serverTimestamp(),
-      });
-      ids.push(id); added++;
+      try {
+        await setDoc(doc(db, "tracks", id), {
+          title: t.title, artistName: t.artistName, albumTitle: t.albumTitle || "", country: t.country || "Egypt", genre: t.genre || "Pop",
+          mood: "Chill", mediaType: "song", durationSec: Number(t.durationSec || 0), coverUrl: t.coverUrl || "", coverKey: "midnight",
+          audioUrl: hasPlayableUrl ? t.audioUrl : "", rightsHolder: t.rightsHolder || p.artistName || "Pending rights review", licenseStatus: hasPlayableUrl ? (t.licenseStatus || "pending") : "pending",
+          downloadAllowed: false, playbackAllowed: pub, featured: false, sortOrder: 100,
+          scheduledPublishAt: null, published: pub, playCount: 0, trendScore: 0, accentHex: "#a855f7", releaseYear: 2026, lyricsText: "",
+          createdBy: currentAdmin.uid, sourcePlatform: p.sourcePlatform, sourceUrl: t.sourceUrl || p.sourceUrl, externalId: t.externalId || "",
+          createdAt: serverTimestamp(), updatedAt: serverTimestamp(),
+        });
+        ids.push(id); added++;
+        if (!pub) drafts++;
+      } catch (error) {
+        console.error("GENTLE MUSIC import track save failed", error);
+        failed++;
+      }
     }
     if (p.contentType === "playlist" && ids.length) {
       await setDoc(doc(db, "playlists", docId("imp_pl")), {
@@ -1033,12 +1040,12 @@ function bindEvents() {
     }
     await setDoc(doc(db, "import_logs", docId("imp")), {
       adminId: currentAdmin.uid, sourceUrl: p.sourceUrl.slice(0, 800), sourcePlatform: p.sourcePlatform, contentType: p.contentType,
-      status: added > 0 ? (skipped > 0 ? "partial" : "success") : "partial", addedCount: added, skippedDuplicates: skipped,
-      title: p.title.slice(0, 160), message: "تمت إضافة " + added + " مقطع وتخطي " + skipped + " مكرر.", createdAt: serverTimestamp(),
+      status: failed ? "partial" : (added > 0 ? (skipped > 0 ? "partial" : "success") : "partial"), addedCount: added, skippedDuplicates: skipped,
+      title: p.title.slice(0, 160), message: "تم حفظ " + added + " مقطع، منها " + drafts + " مسودة بانتظار رابط تشغيل، وتعذر حفظ " + failed + " مقطع.", createdAt: serverTimestamp(),
     });
     logAudit("import_link", p.title + " (+" + added + ")");
     $("impPreviewCard").classList.add("hidden"); state.pendingPreview = null;
-    toast("تمت إضافة " + added + " مقطع (تخطي " + skipped + " مكرر)", "success");
+    toast("تم حفظ " + added + " مقطع كبيانات، " + drafts + " منها مسودات بانتظار رابط التشغيل، وفشل " + failed + ".", failed ? "error" : "success");
   };
 
   // App Control
