@@ -52,12 +52,22 @@ class MusicRepository(
             throw error
         }
 
-    fun observePublishedTracks(): Flow<List<Track>> =
-        db.collection("tracks")
+    fun observePublishedTracks(): Flow<List<Track>> {
+        val publishedFlow = db.collection("tracks")
             .whereEqualTo("published", true)
             .snapshots()
             .map { snap -> snap.toObjects(Track::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE) }
-            .logFirestoreErrors(OperationType.LIST, "tracks")
+        // Public preview of pending drafts is metadata-only: no audio URL is exposed.
+        val pendingPreviewFlow = db.collection("tracks")
+            .whereEqualTo("published", false)
+            .whereEqualTo("licenseStatus", "pending")
+            .whereEqualTo("audioUrl", "")
+            .snapshots()
+            .map { snap -> snap.toObjects(Track::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE) }
+        return combine(publishedFlow, pendingPreviewFlow) { published, drafts ->
+            (published + drafts).distinctBy { it.id }
+        }.logFirestoreErrors(OperationType.LIST, "tracks")
+    }
 
     fun observePublishedAlbums(): Flow<List<Album>> =
         db.collection("albums")
