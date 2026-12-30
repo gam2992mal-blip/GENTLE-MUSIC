@@ -199,7 +199,8 @@ export async function fetchImportPreview(rawUrl, options = {}) {
         country: defaultCountry,
         durationSec: 0,
         coverUrl: isValidHttpsUrl(t.coverUrl || album.coverUrl || "") ? (t.coverUrl || album.coverUrl) : "",
-        audioUrl: "",
+        // Preserve the candidate URL returned by the Worker, but keep every imported item pending until an admin verifies its usage rights.
+        audioUrl: isValidHttpsUrl(t.audioUrl || "") ? t.audioUrl : "",
         sourceUrl: isValidHttpsUrl(t.sourceUrl || "") ? t.sourceUrl : info.canonicalUrl,
         sourcePlatform: "albumaty",
         externalId: "albumaty:" + String(t.sourceUrl || (info.externalId + ":" + index)).slice(0, 140),
