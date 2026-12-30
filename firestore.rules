@@ -456,8 +456,16 @@ service cloud.firestore {
 
     // --- 4. Catalog: Tracks, Albums, Artists ---
     match /tracks/{trackId} {
-      allow get: if isValidId(trackId) && isSignedIn() && (existing().published == true || isAdmin());
-      allow list: if isSignedIn() && (resource.data.published == true || isAdmin());
+      allow get: if isValidId(trackId) && isSignedIn() && (
+        existing().published == true ||
+        (existing().published == false && existing().licenseStatus == 'pending' && existing().audioUrl == '') ||
+        isAdmin()
+      );
+      allow list: if isSignedIn() && (
+        resource.data.published == true ||
+        (resource.data.published == false && resource.data.licenseStatus == 'pending' && resource.data.audioUrl == '') ||
+        isAdmin()
+      );
       allow create: if isValidId(trackId) && isValidTrack(incoming()) && (
         isContentAdmin() ||
         (isSignedIn() && incoming().published == false && incoming().licenseStatus == 'pending' && incoming().createdBy == request.auth.uid)
