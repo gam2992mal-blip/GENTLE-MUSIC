@@ -184,6 +184,8 @@ private fun GentleAppShell(
     val strings = LocalGentleStrings.current
 
     val musicRepo = remember(uid) { if (uid != null) MusicRepository(context) else null }
+    // Read-only catalog repository is also available in guest mode.
+    val publicCatalogRepo = remember { MusicRepository(context) }
     val socialRepo = remember(uid) { if (uid != null) SocialRepository(context) else null }
     val chatRepo = remember(uid) { if (uid != null) ChatRepository(context) else null }
     val adminRepo = remember(uid) { if (uid != null) AdminRepository(context) else null }
@@ -223,9 +225,9 @@ private fun GentleAppShell(
         authRepository.let { repo -> if (uid != null) repo.observePublicProfile(uid).catch { emit(null) } else null }
     }?.collectAsStateWithLifecycle(initialValue = null) ?: remember { mutableStateOf(null) }
 
-    val remoteTracks by remember(uid) {
-        musicRepo?.observePublishedTracks()?.catch { emit(emptyList()) }
-    }?.collectAsStateWithLifecycle(initialValue = emptyList()) ?: remember { mutableStateOf(emptyList()) }
+    val remoteTracks by publicCatalogRepo.observePublishedTracks()
+        .catch { emit(emptyList()) }
+        .collectAsStateWithLifecycle(initialValue = emptyList())
 
     val remoteAlbums by remember(uid) {
         musicRepo?.observePublishedAlbums()?.catch { emit(emptyList()) }
