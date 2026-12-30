@@ -130,6 +130,8 @@ service cloud.firestore {
         isOptString(data, 'coverUrl', 600) &&
         isOptString(data, 'coverKey', 60) &&
         data.audioUrl is string && data.audioUrl.size() <= 800 &&
+        (data.audioUrl.matches('^(https://|local://synth/).+$') ||
+          (data.audioUrl == '' && data.published == false && data.licenseStatus == 'pending' && data.playbackAllowed == false)) &&
         data.audioUrl.matches('^(https://|local://synth/).*') &&
         data.rightsHolder is string && data.rightsHolder.size() >= 1 && data.rightsHolder.size() <= 120 &&
         data.licenseStatus in ['licensed', 'creative_commons', 'public_domain', 'demo_synth', 'pending'] &&
