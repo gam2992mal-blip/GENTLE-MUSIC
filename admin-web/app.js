@@ -1018,7 +1018,8 @@ function bindEvents() {
         await setDoc(doc(db, "tracks", id), {
           title: t.title, artistName: t.artistName, albumTitle: t.albumTitle || "", country: t.country || "Egypt", genre: t.genre || "Pop",
           mood: "Chill", mediaType: "song", durationSec: Number(t.durationSec || 0), coverUrl: t.coverUrl || "", coverKey: "midnight",
-          audioUrl: hasPlayableUrl ? t.audioUrl : "", rightsHolder: t.rightsHolder || p.artistName || "Pending rights review", licenseStatus: hasPlayableUrl ? (t.licenseStatus || "pending") : "pending",
+          // Keep pending audio URLs out of public-readable documents; show metadata only until rights are approved.
+          audioUrl: pub ? t.audioUrl : "", rightsHolder: t.rightsHolder || p.artistName || "Pending rights review", licenseStatus: pub ? (t.licenseStatus || "pending") : "pending",
           downloadAllowed: false, playbackAllowed: pub, featured: false, sortOrder: 100,
           scheduledPublishAt: null, published: pub, playCount: 0, trendScore: 0, accentHex: "#a855f7", releaseYear: 2026, lyricsText: "",
           createdBy: currentAdmin.uid, sourcePlatform: p.sourcePlatform, sourceUrl: t.sourceUrl || p.sourceUrl, externalId: t.externalId || "",
