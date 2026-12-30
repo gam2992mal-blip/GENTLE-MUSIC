@@ -456,12 +456,14 @@ service cloud.firestore {
 
     // --- 4. Catalog: Tracks, Albums, Artists ---
     match /tracks/{trackId} {
-      allow get: if isValidId(trackId) && isSignedIn() && (
+      // Public catalog access: published tracks plus metadata-only pending drafts.
+      // Pending drafts must have no audio URL, so private/unverified playback links are never exposed.
+      allow get: if isValidId(trackId) && (
         existing().published == true ||
         (existing().published == false && existing().licenseStatus == 'pending' && existing().audioUrl == '') ||
         isAdmin()
       );
-      allow list: if isSignedIn() && (
+      allow list: if (
         resource.data.published == true ||
         (resource.data.published == false && resource.data.licenseStatus == 'pending' && resource.data.audioUrl == '') ||
         isAdmin()
